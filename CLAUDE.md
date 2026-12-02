@@ -1,81 +1,69 @@
-# Example — notes for agents
+# Email — notes for agents
 
-A Kehikot module: a program with its own server, page and MCP door that a
-Kehikot host frames in a container. The whole guide is
+A Kehikot module: your mail accounts, read in Kehikot by the person and, where they allow it, by
+agents. Started from Jalez/kehikko-module-template (copied in). The whole guide is
 [Building a module](https://github.com/Jalez/kehikko-protocol/blob/main/docs/building-a-module.md);
 what follows is how THIS repository is built, and the rules a change here keeps.
+
+## The person's decisions (hold them)
+
+1. **The account password is never silently readable by an agent with a shell.** macOS asks the
+   person when Email starts. Which store does that: [docs/secret-store.md](docs/secret-store.md);
+   the check only a person runs: [HAND-TESTS.md](HAND-TESTS.md). If no store can, stop and say so.
+2. **No project sees any account until the person ticks it.**
+3. **0.1.0 reads only.** No drafts, no send.
+4. **Other modules get only what the person picks.** No module searches mail.
 
 ## Where things are
 
 | | |
 |---|---|
 | `manifest.ts` | Who the module is. `DECLARED`; the version is package.json's. |
-| `doors.ts` | Every door but the page: `/healthz`, `/mcp`, `/api/*`, the skills. Pure `answer()`; tests call it directly. |
-| `store.ts` | The only code that touches project data. |
-| `skills.ts`, `plugin/skills/<name>/SKILL.md` | The Claude Code skills offered, served with the real origin filled in. |
-| `src/header.ts`, `src/inbox.ts` | What goes in the container's header and in the Inbox: pure functions of state. |
+| `doors.ts` | Every door but the page. Pure `answer()`; tests call it directly. |
+| `serve.ts`, `build.ts` | The server over the built page, and the build; what a ready-built bundle runs. |
+| `server/secrets.ts` | THE secret store, and the only file that may reach a keychain. Memory double only, for now. |
 | `src/app.tsx` | The page. `Screen` renders from a plain `Host`, so tests need no host. |
-| `dev/stub-host.ts` | `bun run stub`: frames the module the way Kehikot does, for looking at it. |
+| `test/standins/` | Stand-in IMAP and SMTP servers and throwaway certificates, for tests. |
+| `test/proof/` | What the mail libraries must do, run in-process and as a built bundle. |
+| `hand/keychain-probe.ts` | Run by a person for HAND-TESTS.md. Never imported, never run by an agent. |
 
 ## The rules
 
-- **Storage.** A project's data lives only under `<project>/.kehikot/<folder>/`,
-  built with the protocol's `moduleDir`/`moduleFile` in `store.ts`. No `data/`
-  folder, nothing under the home folder, nothing beside the code.
-  `test/storage-boundary.test.ts` and Kehikot's `check:storage` both fail on it.
-- **The header is the host's to draw.** Declare items (`src/header.ts`), handle
-  presses in one handler, own all the state, and declare the whole list again on
-  every change. It is one row at 380, 280 and 200 pixels: short labels (`LABEL_FIT`).
-- **A module's strings are text.** Labels, notes and reasons are drawn as text,
-  never as markup or links.
-- **Page-only writes.** Every write to `/api` carries the page's ticket
-  (`refuseTicket`); the MCP door only reads.
-- **Agents never press what is a person's.** `agents: true` goes only on a
-  harmless switch, toggle or jump; never on a run that writes, sends or
-  deletes, never on a `confirm` run.
-- **The Inbox is one record.** Report what needs the person with
-  `host.activity(items)`, whole, every time it changes; keep no list of
-  notices of your own.
-- **Ask only for what is called.** Each method needs its capability in
-  `declares.uses`; nothing else goes there.
-- **Kehikot says when it and the module do not fit.** Write no code for this.
-  From protocol 2.22.0 Kehikot compares the manifest (`declares.uses`, the
-  declarations, the protocol range) with its own protocol, and draws "<Module>
-  needs a newer Kehikot" or "<Module> needs an update" in the container, with
-  the button that fixes it. Keep `declares.uses` true, and the notice will be
-  too. A call the host is too old for comes back `host-too-old`; you may show
-  `FIT_SAYS.tooOld(since)` beside the control, after
-  `hostTooOld(error)` (`kehikot-module-protocol/client`).
-- **Plain language.** Every sentence a person reads says what happened and
-  what to do, in their words: no ids, codes or stack traces.
+- **Never a real account, never the network.** Tests talk to stand-ins on loopback, on ports the
+  OS assigns, never one of 20000–21999, and connect only to a port a server of their own process
+  is listening on (`ownAddress` in `test/standins/ports.ts`).
+- **Never show a macOS dialog or touch the person's keychain** from a test, a script an agent runs,
+  or CI. `hand/keychain-probe.ts dry` is the only part of it an agent may run.
+- **A password is a `Secret`** (`server/secrets.ts`): it prints as `[secret]`. Library loggers are
+  off (`logger: false`). A result carries an error code and our words, never a server's message.
+  `test/canary.test.ts` plants a canary password and fails on any output that holds it.
+- **The secret store is one file.** Nothing but `server/secrets.ts` names a keychain API, the
+  `security` tool or `bun:ffi` (`test/secrets.test.ts`). Never `allowUnrestrictedAccess`.
+- **TLS always.** Verification on, TLS 1.2 or later, STARTTLS mandatory where it is used, no login
+  in the clear.
+- **Mail text is somebody else's words.** Drawn as text, never as markup or links; HTML only
+  through DOMPurify, never sanitised on happy-dom (it lets `<script>` through; see
+  `test/mail-runtime.test.ts`).
+- **Storage.** Nothing in a project. Machine-level state, when it comes, in the Kehikot folder
+  with its own entry in Kehikot's storage allowlist.
+- **Page-only writes.** Every page request will carry the ticket, GETs included.
+- **Plain language.** Every sentence a person reads says what happened and what to do.
 
 ## Working on it
 
 ```
-bun test && bun run typecheck   # before every commit
-bun run check:door              # what the MCP door says about its tools
-bun run check:parts             # how the module follows the parts of an epic
+bun test && bun run typecheck   # before every commit, with Bun 1.4.4 (the app's)
+bun run build
 bun run stub                    # look at it, framed, without Kehikot
 ```
 
-Write the test first. Starting `./run.sh` or `bun run dev` from a checkout
-registers that checkout with Kehikot on this computer when nothing else is
-registered under the id; `bun run stub` never does.
+Write the test first.
 
 ## Releasing
 
-Kehikot installs and updates this module from its GitHub releases, not from `main`.
-Nobody tags by hand: merging the version bump is the release.
-
-1. Bump `version` in `package.json` (semver). It is the only place the version
-   is written: the manifest reads it.
-2. Write `notes/<version>.md`: what a person notices (see `notes/README.md`).
-3. Open a PR with both; merge it.
-4. On that push to `main`, `.github/workflows/release.yml` (the shared
-   `module-release.yml` in Jalez/kehikko-desktop) sees that `package.json`'s
-   version is newer than the latest `v*` tag and that the notes exist, creates
-   the annotated tag `v<version>` on the merge commit, checks the notes,
-   typechecks and tests, then publishes the release "Example <version>" in the
-   same run. A push that keeps the version releases nothing; a newer version
-   without notes fails the run. If a check fails nothing is published: fix it
-   in a PR with a newer version.
+Not yet. `.github/workflows/release.yml` has no push-to-main trigger: a release starts only from
+the owner's `v*` tag or "Run workflow", and "Run workflow" tags only when `notes/<version>.md`
+exists. There are none; `test/release.test.ts` holds both. Until the first release `ci.yml` runs
+the checks inline instead of the shared `module-ci.yml`, which would fail a version without notes.
+The release pull request adds the notes (see `notes/README.md`), puts the push-to-main trigger back
+if the person wants merges to release, and switches `ci.yml` to the shared workflow.

@@ -1,5 +1,12 @@
-# Check the module on every push to main and every pull request: the shared
-# workflow (version against its kind, install, typecheck, test, build).
+# Check the module on every push to main and every pull request: install,
+# typecheck, test, build, with the Bun the app ships (kehikko-desktop's
+# release.yml pins 1.4.4; test/mail-runtime.test.ts proves the mail libraries
+# in exactly that one).
+#
+# Inline rather than the shared module-ci.yml until the first release: that
+# workflow fails any pull request whose version has no notes/<version>.md, and
+# notes are what would release Email (release.yml). The release pull request
+# switches this back to `uses: Jalez/kehikko-desktop/.github/workflows/module-ci.yml@main`.
 name: ci
 
 on:
@@ -12,4 +19,20 @@ permissions:
 
 jobs:
   ci:
-    uses: Jalez/kehikko-desktop/.github/workflows/module-ci.yml@main
+    name: ci (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun test
+      - run: bun run build

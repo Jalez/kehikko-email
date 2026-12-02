@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { CAPABILITY_NAMES, MODULE_ID, isSkillName, manifestSchema, moduleFolder } from 'kehikot-module-protocol'
+import { CAPABILITY_NAMES, MODULE_ID, manifestSchema, moduleFolder } from 'kehikot-module-protocol'
 
 import { MANIFEST } from '../doors.ts'
 import { DECLARED, ID, PREFERRED_PORT, VERSION } from '../manifest.ts'
@@ -32,13 +32,16 @@ describe('the manifest', () => {
     expect(new Set(uses).size).toBe(uses.length)
   })
 
-  test('points at doors it answers, declares storage, and offers its skills under its own name', () => {
-    expect([MANIFEST.entry, MANIFEST.health, MANIFEST.mcp?.url]).toEqual(['/app', '/healthz', '/mcp'])
+  test('points at doors it answers and declares storage; no MCP door, skill or capability yet', () => {
+    expect([MANIFEST.entry, MANIFEST.health]).toEqual(['/app', '/healthz'])
+    expect(MANIFEST.mcp).toBeUndefined()
+    expect(MANIFEST.declares.skills ?? []).toEqual([])
+    expect(MANIFEST.declares.uses).toEqual([])
     expect(MANIFEST.declares.storage).toBe(true)
-    for (const skill of MANIFEST.declares.skills ?? []) {
-      expect(isSkillName(skill.name)).toBe(true)
-      expect(skill.name.startsWith(moduleFolder(ID))).toBe(true)
-    }
+  })
+
+  test('keeps accounts on this computer, not in a project or an epic', () => {
+    expect(MANIFEST.modes.map((mode) => mode.scope)).toEqual(['machine'])
   })
 
   test('prefers a port on the ten-apart grid', () => {

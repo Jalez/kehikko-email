@@ -43,10 +43,4 @@ describe('the storage boundary', () => {
     }
     expect(found).toEqual([])
   })
-
-  test('the store builds its path with the protocol\'s helpers', () => {
-    const store = readFileSync(join(ROOT, 'store.ts'), 'utf8')
-    expect(store).toMatch(/\bmoduleDir\b/)
-    expect(store).toMatch(/\bmoduleFile\b/)
-  })
 })

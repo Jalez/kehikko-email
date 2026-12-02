@@ -35,4 +35,15 @@ if [ ! -d node_modules ] || [ ! -f "$INSTALLED" ] || [ bun.lock -nt "$INSTALLED"
   VITE_FORCE=--force
 fi
 
+# The built page, when its stamp is this checkout's HEAD (`bun run build`). A
+# checkout somebody edits has no stamp, or one of an older commit, and gets
+# Vite; a stale build is never served (`serve.ts` refuses one too).
+BUILT=
+if [ -f dist/.kehikot-built ] && [ -f dist/index.html ]; then
+  read -r BUILT < dist/.kehikot-built || true
+fi
+if [ -n "$BUILT" ] && [ "$BUILT" = "$(git rev-parse HEAD 2>/dev/null)" ]; then
+  exec bun run serve.ts
+fi
+
 exec bunx vite $VITE_FORCE
