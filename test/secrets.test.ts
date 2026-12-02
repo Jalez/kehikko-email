@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
+import pkg from '../package.json'
 import { SAYS, Secret, memoryStore } from '../server/secrets.ts'
 
 const ROOT = join(import.meta.dirname, '..')
@@ -27,6 +28,11 @@ describe('the secret store is one file', () => {
   test('no code imports the hand-test probe: it is run by a person, never by the module', () => {
     const importing = sources(ROOT).filter((file) => !file.startsWith('hand/') && /from\s+['"][./]*hand\//.test(readFileSync(join(ROOT, file), 'utf8')))
     expect(importing).toEqual([])
+  })
+
+  test('the hand-test probe never ships in a release bundle', () => {
+    const exclude = (pkg as { kehikot?: { bundle?: { exclude?: string[] } } }).kehikot?.bundle?.exclude ?? []
+    expect(exclude).toContain('hand/')
   })
 
   test('nothing ever asks Bun.secrets for unrestricted access', () => {

@@ -4,6 +4,11 @@
   "private": true,
   "type": "module",
   "description": "Email, a module a Kehikot host frames: your mail accounts, read by you and, where you allow it, by your agents.",
+  "kehikot": {
+    "bundle": {
+      "exclude": ["hand/", "docs/", "HAND-TESTS.md"]
+    }
+  },
   "scripts": {
     "dev": "vite",
     "build": "bun run build.ts",
