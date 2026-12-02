@@ -1,0 +1,22 @@
+# Release this module, but never on a merge. Email is not released until the
+# person decides it is ready, so this has NO push-to-main trigger: a release
+# starts only from a vX.Y.Z tag pushed by the owner, or from "Run workflow" on
+# main, which tags only when package.json's version is newer than every tag AND
+# notes/<version>.md exists. There are no such notes yet. The steps are shared
+# by every module and live in Jalez/kehikko-desktop (module-release.yml).
+# test/release.test.ts holds the triggers and the missing notes.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: Jalez/kehikko-desktop/.github/workflows/module-release.yml@main
+    with:
+      bun-version: 1.4.4
