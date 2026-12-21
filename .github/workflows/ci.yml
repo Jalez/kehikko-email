@@ -36,3 +36,21 @@ jobs:
       - run: bun run typecheck
       - run: bun test
       - run: bun run build
+
+  # Match the required check name produced by the shared module workflow.
+  result:
+    name: ci / result
+    if: always()
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every runner passed
+        env:
+          RESULT: ${{ needs.ci.result }}
+        run: |
+          if [ "$RESULT" = success ]; then
+            echo "Every runner passed."
+          else
+            echo "::error::A runner did not pass ($RESULT)."
+            exit 1
+          fi
